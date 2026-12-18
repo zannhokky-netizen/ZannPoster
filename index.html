@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZannPoster — AI Poster Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'sans-serif'],
+          },
+          colors: {
+            electric: '#00D4FF',
+            neonblue: '#2563EB',
+            darkbase: '#08080A',
+            darkcard: '#0D1117',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-body: #f1f5f9;
+      --bg-card: rgba(255, 255, 255, 0.88);
+      --border-card: rgba(37, 99, 235, 0.22);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+    html.dark {
+      --bg-body: #08080A;
+      --bg-card: rgba(13, 17, 23, 0.85);
+      --border-card: rgba(0, 212, 255, 0.24);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    html.dark body {
+      background-image:
+        radial-gradient(circle at 12% 15%, rgba(0, 212, 255, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 80%, rgba(37, 99, 235, 0.18), transparent 40%),
+        linear-gradient(180deg, #08080A 0%, #0B1020 100%);
+      background-attachment: fixed;
+    }
+    html:not(.dark) body {
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(0, 212, 255, 0.12), transparent 35%),
+        radial-gradient(circle at 90% 90%, rgba(37, 99, 235, 0.10), transparent 35%);
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-card);
+    }
+    .neon-glow {
+      box-shadow: 0 0 18px rgba(0, 212, 255, 0.32), 0 0 38px rgba(37, 99, 235, 0.18);
+    }
+    .neon-text {
+      text-shadow: 0 0 14px rgba(0, 212, 255, 0.55);
+    }
+    .poster-stage {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .poster-el {
+      position: absolute;
+      cursor: grab;
+      transform-origin: center center;
+      touch-action: none;
+      transition: box-shadow 0.12s ease;
+    }
+    .poster-el:active {
+      cursor: grabbing;
+    }
+    .poster-el.selected {
+      outline: 2px dashed #00D4FF;
+      outline-offset: 4px;
+      z-index: 999 !important;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 212, 255, 0.35);
+      border-radius: 999px;
+    }
+    .chip-active {
+      background: linear-gradient(135deg, #00D4FF, #2563EB);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 0 12px rgba(0, 212, 255, 0.4);
+    }
+    @media (max-width: 768px) {
+      .mobile-nav-pad {
+        padding-bottom: 84px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen mobile-nav-pad">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 right-4 z-[9999] hidden px-4 py-3 rounded-xl glass-card neon-glow text-sm font-semibold flex items-center gap-2 border border-electric/60">
+    <span class="w-2.5 h-2.5 rounded-full bg-electric animate-pulse"></span>
+    <span id="toastMsg">Berhasil!</span>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-50 glass-card border-b border-electric/20">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <button onclick="switchTab('beranda')" class="flex items-center gap-2.5 text-left group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-electric to-neonblue flex items-center justify-center neon-glow shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="font-display font-black text-base sm:text-lg tracking-wider bg-gradient-to-r from-electric via-blue-400 to-white bg-clip-text text-transparent dark:from-electric dark:via-cyan-200 dark:to-white from-blue-600 to-cyan-500">
+            ZANNPOSTER
+          </div>
+          <div class="text-[10px] tracking-widest uppercase text-slate-500 dark:text-cyan-300/80 -mt-1">AI Poster Generator</div>
+        </div>
+      </button>
+
+      <!-- Desktop Menu (6 Tabs) -->
+      <nav class="hidden lg:flex items-center gap-1" id="desktopNav">
+        <button data-tab="beranda" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Beranda</button>
+        <button data-tab="buat" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Buat Poster</button>
+        <button data-tab="template" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Template Poster</button>
+        <button data-tab="editor" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Edit Poster</button>
+        <button data-tab="galeri" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Galeri</button>
+        <button data-tab="tutorial" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition">Tutorial</button>
+      </nav>
+
+      <!-- Theme Toggle & Quick Save -->
+      <div class="flex items-center gap-2">
+        <button onclick="saveDraftPrompt()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-electric to-neonblue text-white hover:opacity-90 transition shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          Simpan Draft
+        </button>
+        <button id="themeToggle" onclick="toggleTheme()" class="p-2.5 rounded-xl glass-card hover:border-electric transition" title="Ganti Mode Gelap / Terang">
+          <svg id="iconSun" class="w-4 h-4 hidden text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-50 glass-card border-t border-electric/25 px-1 py-1.5 grid grid-cols-6 gap-0.5 text-[10px] font-semibold">
+    <button data-tab="beranda" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>
+      <span>Beranda</span>
+    </button>
+    <button data-tab="buat" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Buat</span>
+    </button>
+    <button data-tab="template" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <span>Template</span>
+    </button>
+    <button data-tab="editor" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span>Editor</span>
+    </button>
+    <button data-tab="galeri" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <span>Galeri</span>
+    </button>
+    <button data-tab="tutorial" class="mnav-btn flex flex-col items-center py-1.5 rounded-xl transition">
+      <svg class="w-4 h-4 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+      <span>Tutorial</span>
+    </button>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+    <!-- ==================== 1. BERANDA ==================== -->
+    <section id="tab-beranda" class="tab-section space-y-6">
+      <div class="glass-card rounded-3xl p-6 sm:p-10 relative overflow-hidden neon-glow">
+        <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-electric/20 blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-neonblue/25 blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 max-w-3xl space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-electric/15 border border-electric/40 text-cyan-600 dark:text-electric">
+            <span class="w-2 h-2 rounded-full bg-electric animate-pulse"></span>
+            Studio Desain Gaming &amp; AI Prompt Lokal
+          </div>
+          <h1 class="font-display text-3xl sm:text-5xl font-black leading-tight tracking-tight">
+            Buat Poster <span class="bg-gradient-to-r from-electric to-neonblue bg-clip-text text-transparent">Gaming, MLBB &amp; Anime</span> Profesional
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            <strong>ZannPoster</strong> memberi kebebasan penuh mengedit semua karakter, skin, tulisan promosi, daftar jasa <strong>MENYEDIAKAN</strong>, logo DANA/GoPay/OVO, sosmed, objek futuristik, hingga mengunduh PNG/JPG kualitas HD langsung dari HP Android maupun PC.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="switchTab('buat')" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-electric to-neonblue text-white font-bold text-sm neon-glow hover:scale-[1.02] transition">
+              + Buat Poster Baru
+            </button>
+            <button onclick="switchTab('template')" class="px-5 py-3 rounded-2xl glass-card font-bold text-sm border border-electric/40 hover:bg-electric/10 transition">
+              Pilih Template
+            </button>
+            <button onclick="switchTab('editor')" class="px-5 py-3 rounded-2xl glass-card font-bold text-sm border border-slate-400/30 hover:border-electric/60 transition">
+              Buka Editor Layer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature Highlights -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-5 hover:border-electric/60 transition">
+          <div class="w-10 h-10 rounded-xl bg-electric/15 text-electric flex items-center justify-center mb-3 font-display font-black">01</div>
+          <h3 class="font-bold text-base mb-1">Karakter &amp; Skin Bebas</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Bebas ketik Hero MLBB, Anime, Skin apa pun, dan deteksi otomatis proporsi Chibi atau Karakter Asli.</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5 hover:border-electric/60 transition">
+          <div class="w-10 h-10 rounded-xl bg-neonblue/20 text-blue-400 flex items-center justify-center mb-3 font-display font-black">02</div>
+          <h3 class="font-bold text-base mb-1">Logo Pembayaran Valid</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">DANA, GoPay, OVO, WhatsApp, TikTok, Instagram, Facebook dengan kontrol ukuran, posisi, dan upload kustom.</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5 hover:border-electric/60 transition">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center mb-3 font-display font-black">03</div>
+          <h3 class="font-bold text-base mb-1">Editor Layer &amp; HD Export</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Geser elemen langsung dengan sentuhan jari, Undo/Redo, atur warna, dan export PNG/JPG kualitas tinggi.</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5 hover:border-electric/60 transition">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-3 font-display font-black">04</div>
+          <h3 class="font-bold text-base mb-1">Prompt AI Lokal Jujur</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Menggabungkan semua input tanpa menghapus teks menjadi satu prompt siap salin tanpa API berbayar.</p>
+        </div>
+      </div>
+
+      <!-- Status Badge -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-l-4 border-electric">
+        <div>
+          <h4 class="font-bold text-sm">Semua Data Tersimpan di Perangkat Anda</h4>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Draft desain, tema gelap/terang, dan daftar jasa disimpan otomatis di penyimpanan lokal (localStorage). Tidak ada gambar referensi yang dikunci.</p>
+        </div>
+        <button onclick="switchTab('tutorial')" class="px-4 py-2 rounded-xl text-xs font-bold border border-electric/50 text-cyan-600 dark:text-electric hover:bg-electric/10 shrink-0">
+          Baca Tutorial Lengkap
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. BUAT POSTER ==================== -->
+    <section id="tab-buat" class="tab-section hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-black">Buat Poster Baru</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Setiap perubahan langsung memperbarui kanvas &amp; draft di Edit Poster.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="switchTab('editor')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold neon-glow">Lihat di Editor</button>
+          <button onclick="generateAIPrompt()" class="px-4 py-2 rounded-xl glass-card border border-electric/50 text-xs font-bold hover:bg-electric/10">Generate Prompt AI</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Form Column -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Karakter & Skin -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">1. Karakter &amp; Gaya</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold block mb-1">Kategori Karakter</label>
+                <select id="inCategory" onchange="syncFromForm()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none">
+                  <option>Hero Mobile Legends</option>
+                  <option>Skin Mobile Legends</option>
+                  <option>Anime</option>
+                  <option>Karakter game lainnya</option>
+                  <option>Karakter bebas</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Bentuk / Gaya Karakter</label>
+                <select id="inCharStyle" onchange="syncFromForm()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none">
+                  <option value="Otomatis">Otomatis (deteksi kata CHIBI)</option>
+                  <option value="Karakter Asli">Karakter Asli</option>
+                  <option value="Chibi">Chibi</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold block mb-1">Nama Karakter / Hero</label>
+                <input id="inCharName" type="text" oninput="syncFromForm()" placeholder="Contoh: Fanny, Gusion, Alucard, Naruto..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Nama Skin (opsional)</label>
+                <input id="inSkinName" type="text" oninput="syncFromForm()" placeholder="Fanny Skylark, Fanny Lightborn Ranger..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+            </div>
+            <div id="styleAutoBadge" class="text-xs px-3 py-2 rounded-xl bg-electric/10 border border-electric/30 text-cyan-700 dark:text-cyan-300">
+              Status Gaya Otomatis: Proporsi <strong>Karakter Normal</strong> (tambahkan kata <em>CHIBI</em> untuk beralih otomatis).
+            </div>
+          </div>
+
+          <!-- Tambah Objek -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">2. Tambah Objek (Opsional)</h3>
+            <input id="inObjects" type="text" oninput="syncFromForm()" placeholder="Ketik objek: Sayap, Pedang, Petir, Api, Diamond..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+            <div class="flex flex-wrap gap-1.5" id="objectChips"></div>
+          </div>
+
+          <!-- Tulisan Poster -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">3. Tulisan Poster (Semua Bebas Diedit)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold block mb-1">Judul Poster</label>
+                <input id="inTitle" type="text" oninput="syncFromForm()" placeholder="Contoh: BANGJEPPSTORE" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Tulisan Ditampilkan (opsional)</label>
+                <input id="inFeatured" type="text" oninput="syncFromForm()" placeholder="Contoh: MENYEDIAKAN" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Subjudul</label>
+                <input id="inSubtitle" type="text" oninput="syncFromForm()" placeholder="Contoh: JASA RANK VS BOT &amp; REKBER" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Tulisan Promosi</label>
+                <input id="inPromo" type="text" oninput="syncFromForm()" placeholder="Contoh: ROOM WANGI (RW+DK) • AMANAH" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold block mb-1">Deskripsi</label>
+              <textarea id="inDesc" rows="2" oninput="syncFromForm()" placeholder="Deskripsi singkat layanan / promo Anda..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none"></textarea>
+            </div>
+            <div>
+              <label class="text-xs font-semibold block mb-1">Tulisan Tambahan</label>
+              <input id="inExtraText" type="text" oninput="syncFromForm()" placeholder="Contoh: Proses cepat 24 jam nonstop" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="text-xs font-semibold block mb-1">Nomor WhatsApp</label>
+                <input id="inWA" type="text" oninput="syncFromForm()" placeholder="0812-3456-7890" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Username TikTok</label>
+                <input id="inTikTok" type="text" oninput="syncFromForm()" placeholder="@username" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold block mb-1">Instagram</label>
+                <input id="inIG" type="text" oninput="syncFromForm()" placeholder="@instagram" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:border-electric outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- MENYEDIAKAN / Daftar Jasa -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">4. MENYEDIAKAN / Daftar Jasa</h3>
+              <button onclick="addServiceItem()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold">+ Tambah Jasa</button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Tidak ada batasan jumlah layanan. Edit teks, warna kotak, atau hapus sesuai kebutuhan.</p>
+            <div id="serviceListBuilder" class="space-y-2.5 max-h-72 overflow-y-auto custom-scroll pr-1"></div>
+          </div>
+
+          <!-- Logo Pembayaran & Sosial Media -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">5. Logo Pembayaran &amp; Sosial Media</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="font-semibold block mb-1">Ukuran Logo: <span id="logoSizeVal">28</span>px</label>
+                <input type="range" id="logoSize" min="18" max="54" value="28" oninput="updateLogoStyle()" class="w-full accent-cyan-400" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Jarak Antarlogo: <span id="logoGapVal">10</span>px</label>
+                <input type="range" id="logoGap" min="2" max="28" value="10" oninput="updateLogoStyle()" class="w-full accent-cyan-400" />
+              </div>
+            </div>
+            <div id="logoToggles" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div class="pt-2">
+              <label class="text-xs font-semibold block mb-1">Upload Logo Kustom dari Galeri HP</label>
+              <input type="file" accept="image/*" onchange="uploadCustomAsset(event, 'logo')" class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-electric/20 file:text-cyan-600 dark:file:text-electric file:font-bold" />
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right Column: Upload, Ukuran & AI Prompt Generator -->
+        <div class="lg:col-span-5 space-y-5">
+
+          <!-- Ukuran Poster -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">6. Ukuran Poster</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button onclick="setPosterRatio('1:1')" class="ratio-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">1:1 (Kotak)</button>
+              <button onclick="setPosterRatio('9:16')" class="ratio-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">9:16 (Story)</button>
+              <button onclick="setPosterRatio('16:9')" class="ratio-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">16:9 (Landscape)</button>
+              <button onclick="setPosterRatio('4:5')" class="ratio-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">4:5 (Instagram)</button>
+              <button onclick="setPosterRatio('custom')" class="ratio-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold col-span-2 sm:col-span-1">Custom</button>
+            </div>
+            <div id="customSizeInputs" class="hidden grid grid-cols-2 gap-2 pt-1">
+              <input id="customW" type="number" value="1080" min="300" max="4000" onchange="applyCustomSize()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs" placeholder="Lebar px" />
+              <input id="customH" type="number" value="1350" min="300" max="4000" onchange="applyCustomSize()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs" placeholder="Tinggi px" />
+            </div>
+          </div>
+
+          <!-- Upload Gambar -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">7. Upload Gambar (Galeri HP)</h3>
+            <div class="space-y-2.5 text-xs">
+              <div>
+                <label class="font-semibold block mb-1">Foto Karakter / Hero / Skin</label>
+                <input type="file" accept="image/*" onchange="uploadCustomAsset(event, 'character')" class="w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-electric/20 file:text-cyan-600 dark:file:text-electric file:font-bold" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Background Kustom</label>
+                <input type="file" accept="image/*" onchange="uploadCustomAsset(event, 'bg')" class="w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-neonblue/20 file:text-blue-500 file:font-bold" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Objek Tambahan (PNG/JPG)</label>
+                <input type="file" accept="image/*" onchange="uploadCustomAsset(event, 'object')" class="w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-cyan-500/20 file:text-cyan-500 file:font-bold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Prompt Generator -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3 border border-electric/40 neon-glow">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-sm font-bold text-cyan-600 dark:text-electric tracking-wide uppercase">8. AI Pembuat Prompt</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Prompt AI Lokal</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Menggabungkan semua input Anda secara jujur tanpa memotong tulisan. Siap disalin ke generator gambar AI pilihan Anda (Midjourney, Ideogram, dll) tanpa biaya API.
+            </p>
+            <button onclick="generateAIPrompt()" class="w-full py-3 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white font-display font-bold text-xs tracking-wider neon-glow hover:opacity-95 transition">
+              GENERATE PROMPT AI
+            </button>
+            <textarea id="aiPromptOutput" rows="8" placeholder="Klik tombol GENERATE PROMPT AI di atas..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-electric/30 text-xs font-mono leading-relaxed focus:border-electric outline-none"></textarea>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="copyPrompt()" class="py-2 rounded-xl glass-card border border-electric/40 text-xs font-bold hover:bg-electric/10">Salin</button>
+              <button onclick="generateAIPrompt()" class="py-2 rounded-xl glass-card border border-slate-400/30 text-xs font-bold hover:border-electric/50">Ulang</button>
+              <button onclick="resetPrompt()" class="py-2 rounded-xl glass-card border border-rose-500/40 text-rose-500 text-xs font-bold hover:bg-rose-500/10">Reset</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. TEMPLATE POSTER ==================== -->
+    <section id="tab-template" class="tab-section hidden space-y-5">
+      <div>
+        <h2 class="font-display text-2xl font-black">Template Poster</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Pilih titik awal desain. Semua tulisan, karakter, warna, dan logo tetap 100% bisa diedit bebas.</p>
+      </div>
+      <div id="templateGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- ==================== 4. EDIT POSTER (INTERACTIVE EDITOR) ==================== -->
+    <section id="tab-editor" class="tab-section hidden space-y-4">
+      <!-- Editor Toolbar -->
+      <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="undo()" class="px-3 py-2 rounded-xl glass-card border border-slate-400/30 text-xs font-bold hover:border-electric" title="Undo">↩ Undo</button>
+          <button onclick="redo()" class="px-3 py-2 rounded-xl glass-card border border-slate-400/30 text-xs font-bold hover:border-electric" title="Redo">↪ Redo</button>
+          <button onclick="addNewTextLayer()" class="px-3 py-2 rounded-xl glass-card border border-electric/40 text-xs font-bold hover:bg-electric/10">+ Teks Baru</button>
+          <button onclick="saveDraftPrompt()" class="px-3 py-2 rounded-xl glass-card border border-emerald-500/40 text-emerald-500 text-xs font-bold hover:bg-emerald-500/10">Simpan Draft</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="openPreviewModal()" class="px-3 py-2 rounded-xl glass-card border border-electric/40 text-xs font-bold hover:bg-electric/10">Preview</button>
+          <button onclick="exportPoster('png', 1)" class="px-3 py-2 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold">PNG</button>
+          <button onclick="exportPoster('jpeg', 1)" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold border border-slate-600">JPG</button>
+          <button onclick="exportPoster('png', 2)" class="px-3 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-black neon-glow">HD</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Interactive Canvas Stage -->
+        <div class="lg:col-span-8 flex flex-col items-center justify-center glass-card rounded-3xl p-4 sm:p-6 min-h-[460px]">
+          <div id="posterStageWrapper" class="w-full flex items-center justify-center">
+            <div id="posterStage" class="poster-stage rounded-2xl border border-electric/40" style="width: 420px; height: 420px; background: radial-gradient(circle at top, #003b73, #060912);">
+              <!-- Dynamic draggable layers rendered here -->
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-3 text-center">
+            Ketuk/klik elemen di poster untuk memilih, lalu geser langsung dengan jari (Android) atau mouse (PC).
+          </p>
+        </div>
+
+        <!-- Layer Inspector -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-xs font-bold text-cyan-600 dark:text-electric uppercase">Properti Elemen Terpilih</h3>
+              <span id="selectedLabel" class="text-[10px] px-2 py-0.5 rounded-full bg-electric/15 text-electric font-bold">Belum dipilih</span>
+            </div>
+            <div id="inspectorControls" class="space-y-2.5 opacity-50 pointer-events-none text-xs">
+              <div id="inspectorTextWrap">
+                <label class="font-semibold block mb-1">Isi Teks</label>
+                <input id="inspText" type="text" oninput="updateSelectedLayer('text', this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="font-semibold block mb-1">Ukuran / Skala</label>
+                  <input id="inspSize" type="range" min="10" max="240" oninput="updateSelectedLayer('size', Number(this.value))" class="w-full accent-cyan-400" />
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1">Rotasi (°)</label>
+                  <input id="inspRotate" type="range" min="-180" max="180" oninput="updateSelectedLayer('rotate', Number(this.value))" class="w-full accent-cyan-400" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="font-semibold block mb-1">Transparansi</label>
+                  <input id="inspOpacity" type="range" min="0.1" max="1" step="0.05" oninput="updateSelectedLayer('opacity', Number(this.value))" class="w-full accent-cyan-400" />
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1">Warna</label>
+                  <input id="inspColor" type="color" oninput="updateSelectedLayer('color', this.value)" class="w-full h-8 rounded-lg cursor-pointer bg-transparent" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button onclick="moveLayerOrder(1)" class="py-1.5 rounded-xl glass-card border border-slate-400/30 font-bold">↑ Atas</button>
+                <button onclick="moveLayerOrder(-1)" class="py-1.5 rounded-xl glass-card border border-slate-400/30 font-bold">↓ Bawah</button>
+                <button onclick="deleteSelectedLayer()" class="py-1.5 rounded-xl border border-rose-500/50 text-rose-500 font-bold hover:bg-rose-500/10">Hapus</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daftar Layer -->
+          <div class="glass-card rounded-2xl p-4 space-y-2">
+            <h3 class="font-display text-xs font-bold text-cyan-600 dark:text-electric uppercase">Urutan Layer</h3>
+            <div id="layerList" class="space-y-1.5 max-h-56 overflow-y-auto custom-scroll pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. GALERI ==================== -->
+    <section id="tab-galeri" class="tab-section hidden space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-2xl font-black">Galeri Draft Lokal</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Draft desain yang Anda simpan di perangkat ini.</p>
+        </div>
+        <button onclick="saveDraftPrompt()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold">+ Simpan Desain Saat Ini</button>
+      </div>
+      <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== 6. TUTORIAL ==================== -->
+    <section id="tab-tutorial" class="tab-section hidden space-y-5">
+      <div>
+        <h2 class="font-display text-2xl font-black">Tutorial Lengkap ZannPoster</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Panduan 11 langkah mudah untuk pemula di HP Android maupun PC.</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="tutorialGrid"></div>
+    </section>
+
+  </main>
+
+  <!-- Preview Modal -->
+  <div id="previewModal" class="fixed inset-0 z-[9990] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl p-4 sm:p-6 max-w-2xl w-full space-y-4 border border-electric/50">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-base">Preview Poster Akhir</h3>
+        <button onclick="closePreviewModal()" class="p-2 rounded-xl hover:bg-white/10 text-xl leading-none">&times;</button>
+      </div>
+      <div class="flex justify-center bg-black/40 rounded-2xl p-3 max-h-[65vh] overflow-auto">
+        <img id="previewImg" alt="Preview Poster" class="max-h-[58vh] rounded-xl shadow-2xl" />
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button onclick="exportPoster('png', 1)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold">Download PNG</button>
+        <button onclick="exportPoster('jpeg', 1)" class="px-4 py-2 rounded-xl glass-card border border-slate-400/40 text-xs font-bold">Download JPG</button>
+        <button onclick="exportPoster('png', 2)" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 text-xs font-black">Download HD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Export Canvas -->
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <script>
+    // ==================== STATE & DEFAULT DATA ====================
+    const OBJECT_CHIPS = ['Sayap', 'Pedang', 'Senjata', 'Petir', 'Api', 'Asap', 'Cahaya', 'Efek ledakan', 'Mahkota', 'Koin', 'Diamond', 'Efek gaming', 'Ornamen futuristik'];
+
+    const LOGO_DEFS = [
+      { id: 'dana', name: 'DANA', group: 'Pembayaran', color: '#118EEA', svg: `<svg viewBox="0 0 64 24" class="w-full h-full"><rect width="64" height="24" rx="5" fill="#118EEA"/><text x="32" y="16" font-family="Inter,sans-serif" font-weight="900" font-size="11" fill="#fff" text-anchor="middle">DANA</text></svg>` },
+      { id: 'gopay', name: 'GoPay', group: 'Pembayaran', color: '#00AED6', svg: `<svg viewBox="0 0 68 24" class="w-full h-full"><rect width="68" height="24" rx="5" fill="#00AED6"/><circle cx="12" cy="12" r="5" fill="#fff"/><circle cx="12" cy="12" r="2.2" fill="#00AED6"/><text x="41" y="16" font-family="Inter,sans-serif" font-weight="800" font-size="10.5" fill="#fff" text-anchor="middle">GoPay</text></svg>` },
+      { id: 'ovo', name: 'OVO', group: 'Pembayaran', color: '#4C2A86', svg: `<svg viewBox="0 0 60 24" class="w-full h-full"><rect width="60" height="24" rx="5" fill="#4C2A86"/><text x="30" y="16" font-family="Inter,sans-serif" font-weight="900" font-size="11.5" fill="#fff" text-anchor="middle">OVO</text></svg>` },
+      { id: 'wa', name: 'WhatsApp', group: 'Kontak & Sosmed', color: '#25D366', svg: `<svg viewBox="0 0 24 24" class="w-full h-full"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.5 13.7c-.2-.1-1.3-.6-1.5-.7-.2-.1-.3-.1-.5.1-.1.2-.6.7-.7.9-.1.1-.3.2-.5.1-.2-.1-.9-.3-1.7-1.1-.6-.6-1.1-1.3-1.2-1.5-.1-.2 0-.3.1-.4.1-.1.2-.3.3-.4.1-.1.1-.2.2-.3.1-.1 0-.2 0-.3-.1-.1-.5-1.2-.7-1.6-.2-.4-.4-.4-.5-.4h-.4c-.1 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.4c.1.1 1.6 2.5 3.9 3.5.5.2 1 .4 1.3.5.5.2 1 .1 1.4.1.4-.1 1.3-.5 1.5-1 .2-.5.2-.9.1-1-.1-.1-.2-.2-.4-.3z" fill="#fff"/></svg>` },
+      { id: 'tiktok', name: 'TikTok', group: 'Kontak & Sosmed', color: '#010101', svg: `<svg viewBox="0 0 24 24" class="w-full h-full"><rect width="24" height="24" rx="6" fill="#010101"/><path d="M14.5 5v8.2a2.6 2.6 0 11-2-2.5V8.4a4.9 4.9 0 104.2 4.8V9.1a5.4 5.4 0 003 1V7.9a3.2 3.2 0 01-3-2.9h-2.2z" fill="#00F2EA"/></svg>` },
+      { id: 'ig', name: 'Instagram', group: 'Kontak & Sosmed', color: '#E1306C', svg: `<svg viewBox="0 0 24 24" class="w-full h-full"><defs><linearGradient id="igG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#F58529"/><stop offset="0.5" stop-color="#DD2A7B"/><stop offset="1" stop-color="#8134AF"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#igG)"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.2" cy="7.8" r="0.9" fill="#fff"/></svg>` },
+      { id: 'fb', name: 'Facebook', group: 'Kontak & Sosmed', color: '#1877F2', svg: `<svg viewBox="0 0 24 24" class="w-full h-full"><rect width="24" height="24" rx="6" fill="#1877F2"/><path d="M13.5 19v-6.2h2.1l.3-2.4h-2.4V8.8c0-.7.2-1.2 1.2-1.2h1.3V5.4c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.3v1.8H8.8v2.4h2.1V19h2.6z" fill="#fff"/></svg>` },
+    ];
+
+    const TEMPLATES = [
+      {
+        name: 'Gaming Store Promo',
+        tag: 'Toko Game',
+        ratio: '1:1',
+        title: 'ZANN STORE',
+        featured: 'MENYEDIAKAN',
+        subtitle: 'TOP UP & JASA GAME TERPERCAYA',
+        promo: 'PROSES KILAT • 100% AMANAH',
+        desc: 'Tersedia layanan lengkap 24 jam nonstop.',
+        charName: 'Fanny',
+        skinName: 'Fanny Skylark',
+        category: 'Skin Mobile Legends',
+        objects: 'Petir, Cahaya, Efek gaming, Ornamen futuristik',
+        services: [
+          { text: 'Jasa Rank MLBB', color: '#0ea5e9' },
+          { text: 'Jasa Rekber', color: '#2563eb' },
+          { text: 'Jual Beli Akun', color: '#0284c7' },
+          { text: 'Top Up Diamond', color: '#1d4ed8' }
+        ]
+      },
+      {
+        name: 'Mobile Legends Jasa Rank',
+        tag: 'MLBB',
+        ratio: '4:5',
+        title: 'BANGJEPPSTORE',
+        featured: 'MENYEDIAKAN',
+        subtitle: 'JASA RANK VS BOT',
+        promo: 'ROOM WANGI (RW+DK) • FAST PROSES',
+        desc: 'Amanah, anti minus, langsung gas mythic.',
+        charName: 'Gusion',
+        skinName: 'Gusion Cosmic Gleam',
+        category: 'Hero Mobile Legends',
+        objects: 'Sayap, Pedang, Petir, Diamond',
+        services: [
+          { text: 'JASA RANK VS BOT', color: '#00a8e8' },
+          { text: 'ROOM WANGI (RW+DK)', color: '#1e40af' },
+          { text: 'JASA REKBER', color: '#0369a1' },
+          { text: 'JUAL BELI AKUN', color: '#2563eb' }
+        ]
+      },
+      {
+        name: 'Anime Poster Neon',
+        tag: 'Anime',
+        ratio: '9:16',
+        title: 'ANIME STUDIO',
+        featured: 'OPEN COMMISSION',
+        subtitle: 'CUSTOM POSTER & BANNER',
+        promo: 'KUALITAS HD • REVISI BEBAS',
+        desc: 'Desain karakter anime keren dengan efek glow biru.',
+        charName: 'Gojo Chibi',
+        skinName: '',
+        category: 'Anime',
+        objects: 'Cahaya, Api, Asap, Ornamen futuristik',
+        services: [
+          { text: 'Poster Karakter', color: '#2563eb' },
+          { text: 'Banner YouTube', color: '#0ea5e9' }
+        ]
+      },
+      {
+        name: 'Jual Beli Akun',
+        tag: 'Marketplace',
+        ratio: '1:1',
+        title: 'AKUN STORE ID',
+        featured: 'READY STOCK',
+        subtitle: 'JUAL BELI AKUN AMANAH',
+        promo: 'WAJIB REKBER • ANTI HACKBACK',
+        desc: 'Koleksi skin sultan siap pakai.',
+        charName: 'Alucard',
+        skinName: 'Alucard Obsidian Blade',
+        category: 'Skin Mobile Legends',
+        objects: 'Mahkota, Pedang, Efek ledakan, Koin',
+        services: [
+          { text: 'Akun MLBB Sultan', color: '#1d4ed8' },
+          { text: 'Jasa Rekber Resmi', color: '#0284c7' },
+          { text: 'Cek Bind Gratis', color: '#0369a1' }
+        ]
+      },
+      {
+        name: 'Minimal Neon',
+        tag: 'Minimalis',
+        ratio: '16:9',
+        title: 'ESPORT TEAM',
+        featured: 'OPEN MEMBER',
+        subtitle: 'SQUAD GAMING INDONESIA',
+        promo: 'JOIN NOW • TOURNAMENT READY',
+        desc: 'Cari player aktif & solid untuk push rank.',
+        charName: 'Cyber Knight',
+        skinName: '',
+        category: 'Karakter game lainnya',
+        objects: 'Ornamen futuristik, Cahaya',
+        services: [
+          { text: 'Mabar Rutin', color: '#2563eb' },
+          { text: 'Scrim Mingguan', color: '#0ea5e9' }
+        ]
+      }
+    ];
+
+    const TUTORIAL_STEPS = [
+      { n: 1, t: 'Cara memilih kategori karakter', d: 'Buka tab Buat Poster lalu pilih dropdown Kategori Karakter: Hero Mobile Legends, Skin Mobile Legends, Anime, Karakter game lainnya, atau Karakter bebas.' },
+      { n: 2, t: 'Cara menulis nama hero dan skin', d: 'Ketik bebas nama hero pada kolom Nama Karakter / Hero, lalu isi Nama Skin (contoh: Fanny Skylark, Gusion Cosmic Gleam). Tidak dibatasi daftar bawaan.' },
+      { n: 3, t: 'Cara memilih Karakter Asli atau Chibi', d: 'Pilih opsi Karakter Asli, Chibi, atau Otomatis. Pada mode Otomatis, jika Anda mengetik kata CHIBI pada nama karakter, sistem otomatis memakai proporsi Chibi.' },
+      { n: 4, t: 'Cara menambahkan objek', d: 'Ketik objek di kolom Tambah Objek atau tekan chip cepat seperti Sayap, Pedang, Petir, Api, Diamond, dan Ornamen futuristik.' },
+      { n: 5, t: 'Cara menambahkan tulisan', d: 'Isi Judul Poster, Tulisan Ditampilkan, Subjudul, Deskripsi, Tulisan Tambahan, Nomor WhatsApp, TikTok, Instagram, dan Tulisan Promosi. Semua bisa diubah kapan saja.' },
+      { n: 6, t: 'Cara menambahkan logo DANA, GoPay, OVO dan WhatsApp', d: 'Di bagian Logo Pembayaran & Sosial Media, centang logo yang ingin ditampilkan, atur ukuran & jarak, tambahkan teks di samping logo, atau unggah logo kustom dari HP.' },
+      { n: 7, t: 'Cara membuat bagian MENYEDIAKAN', d: 'Tekan tombol + Tambah Jasa pada bagian MENYEDIAKAN untuk menambah daftar layanan tanpa batas. Atur teks dan warna kotak tiap layanan.' },
+      { n: 8, t: 'Cara upload gambar', d: 'Gunakan bagian Upload Gambar untuk memilih foto karakter, background, objek tambahan, atau logo dari galeri HP Anda.' },
+      { n: 9, t: 'Cara generate prompt', d: 'Klik tombol GENERATE PROMPT AI untuk menggabungkan semua input menjadi satu prompt lengkap tanpa menghilangkan tulisan Anda, lalu klik Salin.' },
+      { n: 10, t: 'Cara mengedit poster', d: 'Masuk ke tab Edit Poster. Ketuk elemen untuk memilih, geser langsung di kanvas, atur ukuran, rotasi, warna, transparansi, urutan layer, atau gunakan Undo/Redo.' },
+      { n: 11, t: 'Cara download poster', d: 'Klik Preview untuk melihat hasil akhir, lalu klik PNG, JPG, atau HD untuk mengunduh desain sesuai editan terakhir Anda.' }
+    ];
+
+    let state = {
+      ratio: '1:1',
+      width: 420,
+      height: 420,
+      bgImage: null,
+      charImage: null,
+      objectImage: null,
+      customLogos: [],
+      category: 'Hero Mobile Legends',
+      charStyle: 'Otomatis',
+      charName: 'Fanny',
+      skinName: 'Fanny Skylark',
+      objects: 'Petir, Cahaya, Efek gaming',
+      title: 'ZANNPOSTER STORE',
+      featured: 'MENYEDIAKAN',
+      subtitle: 'JASA RANK • REKBER • TOP UP',
+      promo: 'AMANAH • FAST PROSES • 24 JAM',
+      desc: 'Layanan gaming profesional dengan kualitas terbaik.',
+      extraText: '',
+      wa: '0812-3456-7890',
+      tiktok: '@zannposter',
+      ig: '@zannposter.id',
+      logoSize: 28,
+      logoGap: 10,
+      logos: {
+        dana: { show: true, text: '' },
+        gopay: { show: true, text: '' },
+        ovo: { show: true, text: '' },
+        wa: { show: true, text: '0812-3456-7890' },
+        tiktok: { show: false, text: '' },
+        ig: { show: false, text: '' },
+        fb: { show: false, text: '' }
+      },
+      services: [
+        { id: 's1', text: 'JASA RANK MLBB', color: '#0284c7' },
+        { id: 's2', text: 'JASA REKBER', color: '#2563eb' },
+        { id: 's3', text: 'JUAL BELI AKUN', color: '#0ea5e9' }
+      ],
+      layers: []
+    };
+
+    let selectedLayerId = null;
+    let historyStack = [];
+    let redoStack = [];
+    let dragInfo = null;
+
+    // ==================== INITIALIZATION ====================
+    function init() {
+      // Theme
+      const savedTheme = localStorage.getItem('zannposter_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      updateThemeIcons();
+
+      renderObjectChips();
+      renderLogoToggles();
+      renderTemplates();
+      renderTutorial();
+      renderGallery();
+      buildDefaultLayers();
+      populateFormFromState();
+      renderStage();
+      switchTab('beranda');
+      setPosterRatio('1:1');
+
+      // Nav listeners
+      document.querySelectorAll('.nav-btn, .mnav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Global pointer events for dragging
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('zannposter_theme', isDark ? 'dark' : 'light');
+      updateThemeIcons();
+      showToast(isDark ? 'Mode Gelap aktif' : 'Mode Terang aktif');
+    }
+
+    function updateThemeIcons() {
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('iconSun').classList.toggle('hidden', !isDark);
+      document.getElementById('iconMoon').classList.toggle('hidden', isDark);
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = 'nav-btn px-3.5 py-2 rounded-xl text-sm font-semibold transition ' + (active ? 'bg-gradient-to-r from-electric to-neonblue text-white neon-glow' : 'hover:bg-electric/10');
+      });
+      document.querySelectorAll('.mnav-btn').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = 'mnav-btn flex flex-col items-center py-1.5 rounded-xl transition ' + (active ? 'text-electric bg-electric/15' : 'text-slate-500 dark:text-slate-400');
+      });
+
+      if (tabId === 'editor') {
+        renderStage();
+      }
+      if (tabId === 'galeri') {
+        renderGallery();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== BUILDER RENDERERS ====================
+    function renderObjectChips() {
+      const wrap = document.getElementById('objectChips');
+      wrap.innerHTML = OBJECT_CHIPS.map(obj => `
+        <button type="button" onclick="toggleObjectChip('${obj}')" class="px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:border-electric transition">${obj}</button>
+      `).join('');
+    }
+
+    function toggleObjectChip(obj) {
+      const input = document.getElementById('inObjects');
+      let list = input.value.split(',').map(s => s.trim()).filter(Boolean);
+      if (list.includes(obj)) {
+        list = list.filter(s => s !== obj);
+      } else {
+        list.push(obj);
+      }
+      input.value = list.join(', ');
+      syncFromForm();
+    }
+
+    function renderServiceBuilder() {
+      const wrap = document.getElementById('serviceListBuilder');
+      wrap.innerHTML = state.services.map((s, idx) => `
+        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-300 dark:border-slate-700">
+          <input type="color" value="${s.color}" onchange="updateService(${idx}, 'color', this.value)" class="w-8 h-8 rounded-lg cursor-pointer shrink-0 bg-transparent" title="Warna kotak" />
+          <input type="text" value="${s.text}" oninput="updateService(${idx}, 'text', this.value)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold" />
+          <button onclick="removeService(${idx})" class="px-2.5 py-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15 text-xs font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function addServiceItem() {
+      state.services.push({ id: 's' + Date.now(), text: 'Jasa Baru', color: '#0284c7' });
+      renderServiceBuilder();
+      buildDefaultLayers(true);
+      renderStage();
+      showToast('Kotak jasa ditambahkan');
+    }
+
+    function updateService(idx, field, val) {
+      state.services[idx][field] = val;
+      buildDefaultLayers(true);
+      renderStage();
+    }
+
+    function removeService(idx) {
+      state.services.splice(idx, 1);
+      renderServiceBuilder();
+      buildDefaultLayers(true);
+      renderStage();
+    }
+
+    function renderLogoToggles() {
+      const wrap = document.getElementById('logoToggles');
+      wrap.innerHTML = LOGO_DEFS.map(l => {
+        const cfg = state.logos[l.id];
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 flex items-center gap-2">
+            <input type="checkbox" ${cfg.show ? 'checked' : ''} onchange="toggleLogo('${l.id}', this.checked)" class="w-4 h-4 accent-cyan-400 shrink-0" />
+            <div class="w-9 h-5 shrink-0">${l.svg}</div>
+            <input type="text" value="${cfg.text || ''}" placeholder="Teks ${l.name}" oninput="setLogoText('${l.id}', this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-[11px]" />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleLogo(id, show) {
+      state.logos[id].show = show;
+      renderStage();
+    }
+    function setLogoText(id, txt) {
+      state.logos[id].text = txt;
+      renderStage();
+    }
+    function updateLogoStyle() {
+      state.logoSize = Number(document.getElementById('logoSize').value);
+      state.logoGap = Number(document.getElementById('logoGap').value);
+      document.getElementById('logoSizeVal').textContent = state.logoSize;
+      document.getElementById('logoGapVal').textContent = state.logoGap;
+      renderStage();
+    }
+
+    function populateFormFromState() {
+      document.getElementById('inCategory').value = state.category;
+      document.getElementById('inCharStyle').value = state.charStyle;
+      document.getElementById('inCharName').value = state.charName;
+      document.getElementById('inSkinName').value = state.skinName;
+      document.getElementById('inObjects').value = state.objects;
+      document.getElementById('inTitle').value = state.title;
+      document.getElementById('inFeatured').value = state.featured;
+      document.getElementById('inSubtitle').value = state.subtitle;
+      document.getElementById('inPromo').value = state.promo;
+      document.getElementById('inDesc').value = state.desc;
+      document.getElementById('inExtraText').value = state.extraText;
+      document.getElementById('inWA').value = state.wa;
+      document.getElementById('inTikTok').value = state.tiktok;
+      document.getElementById('inIG').value = state.ig;
+      renderServiceBuilder();
+      renderLogoToggles();
+      updateAutoStyleBadge();
+    }
+
+    function getEffectiveCharStyle() {
+      if (state.charStyle === 'Chibi') return 'Chibi';
+      if (state.charStyle === 'Karakter Asli') return 'Karakter Asli (Proporsi Normal)';
+      const combined = (state.charName + ' ' + state.skinName).toUpperCase();
+      return combined.includes('CHIBI') ? 'Chibi (Terdeteksi otomatis)' : 'Proporsi Normal';
+    }
+
+    function updateAutoStyleBadge() {
+      const eff = getEffectiveCharStyle();
+      document.getElementById('styleAutoBadge').innerHTML = `Status Gaya Karakter: <strong>${eff}</strong>`;
+    }
+
+    function syncFromForm() {
+      state.category = document.getElementById('inCategory').value;
+      state.charStyle = document.getElementById('inCharStyle').value;
+      state.charName = document.getElementById('inCharName').value;
+      state.skinName = document.getElementById('inSkinName').value;
+      state.objects = document.getElementById('inObjects').value;
+      state.title = document.getElementById('inTitle').value;
+      state.featured = document.getElementById('inFeatured').value;
+      state.subtitle = document.getElementById('inSubtitle').value;
+      state.promo = document.getElementById('inPromo').value;
+      state.desc = document.getElementById('inDesc').value;
+      state.extraText = document.getElementById('inExtraText').value;
+      state.wa = document.getElementById('inWA').value;
+      state.tiktok = document.getElementById('inTikTok').value;
+      state.ig = document.getElementById('inIG').value;
+      if (state.logos.wa && state.wa) state.logos.wa.text = state.wa;
+      updateAutoStyleBadge();
+      buildDefaultLayers(true);
+      renderStage();
+    }
+
+    function setPosterRatio(ratio) {
+      state.ratio = ratio;
+      document.querySelectorAll('.ratio-btn').forEach(b => {
+        b.classList.toggle('chip-active', b.textContent.toLowerCase().includes(ratio.toLowerCase()));
+      });
+      const customWrap = document.getElementById('customSizeInputs');
+      if (ratio === 'custom') {
+        customWrap.classList.remove('hidden');
+        applyCustomSize();
+        return;
+      }
+      customWrap.classList.add('hidden');
+      const map = { '1:1': [420, 420], '9:16': [310, 550], '16:9': [520, 292], '4:5': [360, 450] };
+      const [w, h] = map[ratio] || [420, 420];
+      state.width = w;
+      state.height = h;
+      renderStage();
+    }
+
+    function applyCustomSize() {
+      const cw = Math.max(300, Number(document.getElementById('customW').value) || 1080);
+      const ch = Math.max(300, Number(document.getElementById('customH').value) || 1350);
+      const scale = Math.min(460 / cw, 500 / ch);
+      state.width = Math.round(cw * scale);
+      state.height = Math.round(ch * scale);
+      renderStage();
+    }
+
+    function uploadCustomAsset(e, type) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const src = ev.target.result;
+        if (type === 'bg') {
+          state.bgImage = src;
+          showToast('Background kustom dipasang');
+        } else if (type === 'character') {
+          state.charImage = src;
+          addOrReplaceImageLayer('layer-char', 'Gambar Karakter', src, state.width * 0.52, state.height * 0.18, 170);
+          showToast('Gambar karakter ditambahkan');
+        } else if (type === 'object') {
+          state.objectImage = src;
+          addOrReplaceImageLayer('layer-obj-' + Date.now(), 'Objek Gambar', src, 30, 80, 90);
+          showToast('Objek gambar ditambahkan');
+        } else if (type === 'logo') {
+          state.customLogos.push(src);
+          addOrReplaceImageLayer('layer-logo-' + Date.now(), 'Logo Kustom', src, 20, state.height - 65, 56);
+          showToast('Logo kustom ditambahkan');
+        }
+        renderStage();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function addOrReplaceImageLayer(id, label, src, x, y, size) {
+      pushHistory();
+      const idx = state.layers.findIndex(l => l.id === id);
+      const item = { id, type: 'image', label, src, x, y, size, rotate: 0, opacity: 1, z: 25 };
+      if (idx >= 0) state.layers[idx] = item;
+      else state.layers.push(item);
+    }
+
+    // ==================== AI PROMPT GENERATOR ====================
+    function generateAIPrompt() {
+      const effStyle = getEffectiveCharStyle();
+      const activePayments = LOGO_DEFS.filter(l => l.group === 'Pembayaran' && state.logos[l.id].show).map(l => l.name).join(', ') || 'none';
+      const activeSocials = LOGO_DEFS.filter(l => l.group !== 'Pembayaran' && state.logos[l.id].show).map(l => `${l.name}${state.logos[l.id].text ? ' (' + state.logos[l.id].text + ')' : ''}`).join(', ') || 'none';
+      const svcText = state.services.map(s => `"${s.text}"`).join(', ');
+
+      const prompt = [
+        `Professional futuristic gaming promotional poster, aspect ratio ${state.ratio}, ultra-detailed 8K resolution, sharp typography, electric blue (#00D4FF), deep black, and white neon color palette with glowing gradients.`,
+        `CHARACTER: Category ${state.category}. Character name: "${state.charName || 'Custom Character'}". ${state.skinName ? `Exact skin: "${state.skinName}".` : ''} Character proportions/style: ${effStyle}. Dynamic heroic pose with rim lighting and clean separation from background. Do not mix with unrelated characters.`,
+        `OBJECTS & VFX: ${state.objects || 'subtle gaming glow particles, electric energy lines'}.`,
+        `EXACT TEXTS TO INCLUDE VERBATIM (do not omit or misspell):`,
+        `- Main Title: "${state.title}"`,
+        state.featured ? `- Featured Label: "${state.featured}"` : null,
+        state.subtitle ? `- Subtitle: "${state.subtitle}"` : null,
+        state.promo ? `- Promo Banner: "${state.promo}"` : null,
+        state.desc ? `- Description: "${state.desc}"` : null,
+        state.extraText ? `- Extra Text: "${state.extraText}"` : null,
+        svcText ? `- MENYEDIAKAN service boxes: ${svcText}` : null,
+        state.wa ? `- WhatsApp: "${state.wa}"` : null,
+        state.tiktok ? `- TikTok: "${state.tiktok}"` : null,
+        state.ig ? `- Instagram: "${state.ig}"` : null,
+        `LOGOS & BADGES: Official payment logos cleanly placed at bottom bar (${activePayments}). Social media contact icons (${activeSocials}).`,
+        `LAYOUT & STYLE: Balanced modern esports store composition, glassmorphism dark service boxes with glowing blue borders, high contrast readability, no cropped text or logos.`
+      ].filter(Boolean).join('\n');
+
+      document.getElementById('aiPromptOutput').value = prompt;
+      showToast('Prompt AI lengkap berhasil dibuat!');
+    }
+
+    function copyPrompt() {
+      const ta = document.getElementById('aiPromptOutput');
+      if (!ta.value.trim()) {
+        showToast('Generate prompt terlebih dahulu');
+        return;
+      }
+      ta.select();
+      document.execCommand('copy');
+      showToast('Prompt berhasil disalin!');
+    }
+
+    function resetPrompt() {
+      document.getElementById('aiPromptOutput').value = '';
+      showToast('Prompt direset');
+    }
+
+    // ==================== LAYER SYSTEM & STAGE ====================
+    function buildDefaultLayers(preservePositions = false) {
+      const oldMap = {};
+      if (preservePositions) {
+        state.layers.forEach(l => oldMap[l.id] = l);
+      }
+      const make = (id, type, label, text, x, y, size, color, z, extra = {}) => {
+        const old = oldMap[id];
+        return {
+          id, type, label, text,
+          x: old ? old.x : x,
+          y: old ? old.y : y,
+          size: old ? old.size : size,
+          rotate: old ? old.rotate : 0,
+          opacity: old ? old.opacity : 1,
+          color: old ? old.color : color,
+          z: old ? old.z : z,
+          ...extra
+        };
+      };
+
+      const newLayers = [];
+      if (state.title) newLayers.push(make('l-title', 'text', 'Judul Poster', state.title, 22, 22, 26, '#FFFFFF', 40, { bold: true, font: 'Orbitron' }));
+      if (state.subtitle) newLayers.push(make('l-subtitle', 'text', 'Subjudul', state.subtitle, 22, 58, 13, '#00D4FF', 38, { bold: true }));
+      if (state.featured) newLayers.push(make('l-featured', 'text', 'Label Ditampilkan', state.featured, 22, 92, 12, '#FFFFFF', 36, { badge: true, bg: '#2563EB' }));
+      state.services.forEach((s, i) => {
+        newLayers.push(make('l-svc-' + i, 'service', `Jasa ${i + 1}`, s.text, 22, 124 + i * 38, 12, '#FFFFFF', 34, { bg: s.color }));
+      });
+      if (state.promo) newLayers.push(make('l-promo', 'text', 'Tulisan Promosi', state.promo, 22, Math.max(255, state.height - 120), 11, '#E0F2FE', 32, { bold: true }));
+      if (state.charImage) {
+        const existingChar = state.layers.find(l => l.id === 'layer-char');
+        newLayers.push(existingChar || { id: 'layer-char', type: 'image', label: 'Gambar Karakter', src: state.charImage, x: state.width * 0.5, y: state.height * 0.16, size: 175, rotate: 0, opacity: 1, z: 25 });
+      }
+      // Keep any custom added texts/images
+      state.layers.forEach(l => {
+        if (l.id.startsWith('custom-') || l.id.startsWith('layer-obj-') || l.id.startsWith('layer-logo-')) {
+          newLayers.push(l);
+        }
+      });
+      state.layers = newLayers;
+    }
+
+    function renderStage() {
+      const stage = document.getElementById('posterStage');
+      stage.style.width = state.width + 'px';
+      stage.style.height = state.height + 'px';
+      stage.style.maxWidth = '100%';
+      stage.style.background = state.bgImage
+        ? `url(${state.bgImage}) center/cover no-repeat`
+        : 'radial-gradient(circle at 80% 25%, rgba(0,212,255,0.35), transparent 45%), linear-gradient(145deg, #050811 0%, #0a1b3d 55%, #04070e 100%)';
+
+      const elsHtml = state.layers.map(l => {
+        const sel = l.id === selectedLayerId ? 'selected' : '';
+        const baseStyle = `left:${l.x}px; top:${l.y}px; transform:rotate(${l.rotate || 0}deg); opacity:${l.opacity}; z-index:${l.z};`;
+        if (l.type === 'image') {
+          return `<div class="poster-el ${sel}" data-id="${l.id}" style="${baseStyle} width:${l.size}px;">
+            <img src="${l.src}" draggable="false" class="w-full h-auto pointer-events-none rounded-lg" />
+          </div>`;
+        }
+        if (l.type === 'service') {
+          return `<div class="poster-el ${sel}" data-id="${l.id}" style="${baseStyle} font-size:${l.size}px; color:${l.color}; background:${l.bg || '#0284c7'}; padding:6px 12px; border-radius:10px; border:1px solid rgba(0,212,255,0.55); font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,0.35); white-space:nowrap;">${escapeHtml(l.text)}</div>`;
+        }
+        const badgeCss = l.badge ? `background:${l.bg || '#2563EB'}; padding:4px 10px; border-radius:8px; letter-spacing:1px;` : '';
+        const fontCss = l.font === 'Orbitron' ? 'font-family:Orbitron,sans-serif; text-shadow:0 0 12px rgba(0,212,255,0.7);' : '';
+        return `<div class="poster-el ${sel}" data-id="${l.id}" style="${baseStyle} font-size:${l.size}px; color:${l.color}; font-weight:${l.bold ? 800 : 600}; ${badgeCss} ${fontCss} white-space:nowrap;">${escapeHtml(l.text)}</div>`;
+      }).join('');
+
+      // Bottom Logo Bar
+      const activeLogos = LOGO_DEFS.filter(l => state.logos[l.id].show);
+      const logosHtml = activeLogos.length ? `
+        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-center bg-black/55 backdrop-blur-md border border-cyan-400/30 rounded-xl px-2.5 py-1.5" style="gap:${state.logoGap}px; z-index:80;">
+          ${activeLogos.map(l => {
+            const txt = state.logos[l.id].text;
+            const w = l.group === 'Pembayaran' ? state.logoSize * 2.1 : state.logoSize;
+            return `<div class="flex items-center gap-1">
+              <div style="width:${w}px; height:${state.logoSize}px;">${l.svg}</div>
+              ${txt ? `<span class="text-[10px] font-bold text-white">${escapeHtml(txt)}</span>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      ` : '';
+
+      // Character placeholder badge if no uploaded image
+      const charPlaceholder = !state.charImage && state.charName ? `
+        <div class="absolute right-3 top-14 text-right pointer-events-none opacity-80" style="z-index:10;">
+          <div class="text-[10px] uppercase tracking-widest text-cyan-300 font-bold">${escapeHtml(getEffectiveCharStyle())}</div>
+          <div class="font-display text-sm font-black text-white/90">${escapeHtml(state.skinName || state.charName)}</div>
+        </div>
+      ` : '';
+
+      stage.innerHTML = charPlaceholder + elsHtml + logosHtml;
+
+      // Bind pointer down
+      stage.querySelectorAll('.poster-el').forEach(el => {
+        el.addEventListener('pointerdown', onElementPointerDown);
+      });
+
+      renderLayerList();
+      updateInspector();
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function onElementPointerDown(e) {
+      e.stopPropagation();
+      const id = e.currentTarget.dataset.id;
+      selectedLayerId = id;
+      const layer = state.layers.find(l => l.id === id);
+      if (!layer) return;
+      dragInfo = { id, startX: e.clientX, startY: e.clientY, origX: layer.x, origY: layer.y, moved: false };
+      renderStage();
+    }
+
+    function onPointerMove(e) {
+      if (!dragInfo) return;
+      const dx = e.clientX - dragInfo.startX;
+      const dy = e.clientY - dragInfo.startY;
+      const layer = state.layers.find(l => l.id === dragInfo.id);
+      if (!layer) return;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragInfo.moved = true;
+      layer.x = Math.round(dragInfo.origX + dx);
+      layer.y = Math.round(dragInfo.origY + dy);
+      const dom = document.querySelector(`.poster-el[data-id="${layer.id}"]`);
+      if (dom) {
+        dom.style.left = layer.x + 'px';
+        dom.style.top = layer.y + 'px';
+      }
+    }
+
+    function onPointerUp() {
+      if (dragInfo && dragInfo.moved) {
+        pushHistory();
+      }
+      dragInfo = null;
+    }
+
+    function renderLayerList() {
+      const wrap = document.getElementById('layerList');
+      const sorted = [...state.layers].sort((a, b) => b.z - a.z);
+      wrap.innerHTML = sorted.map(l => `
+        <button onclick="selectLayer('${l.id}')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between border transition ${l.id === selectedLayerId ? 'bg-electric/20 border-electric text-cyan-700 dark:text-white' : 'bg-slate-100/60 dark:bg-slate-900/60 border-transparent hover:border-slate-400/40'}">
+          <span class="truncate">${escapeHtml(l.label)}: ${escapeHtml(l.text || 'Gambar')}</span>
+          <span class="text-[10px] opacity-60">z:${l.z}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectLayer(id) {
+      selectedLayerId = id;
+      renderStage();
+    }
+
+    function updateInspector() {
+      const layer = state.layers.find(l => l.id === selectedLayerId);
+      const wrap = document.getElementById('inspectorControls');
+      const badge = document.getElementById('selectedLabel');
+      if (!layer) {
+        wrap.classList.add('opacity-50', 'pointer-events-none');
+        badge.textContent = 'Belum dipilih';
+        return;
+      }
+      wrap.classList.remove('opacity-50', 'pointer-events-none');
+      badge.textContent = layer.label;
+      const textWrap = document.getElementById('inspectorTextWrap');
+      textWrap.style.display = layer.type === 'image' ? 'none' : 'block';
+      document.getElementById('inspText').value = layer.text || '';
+      document.getElementById('inspSize').value = layer.size || 16;
+      document.getElementById('inspRotate').value = layer.rotate || 0;
+      document.getElementById('inspOpacity').value = layer.opacity ?? 1;
+      document.getElementById('inspColor').value = layer.color || '#ffffff';
+    }
+
+    function updateSelectedLayer(prop, val) {
+      const layer = state.layers.find(l => l.id === selectedLayerId);
+      if (!layer) return;
+      layer[prop] = val;
+      renderStage();
+    }
+
+    function moveLayerOrder(delta) {
+      const layer = state.layers.find(l => l.id === selectedLayerId);
+      if (!layer) return;
+      pushHistory();
+      layer.z = Math.max(1, (layer.z || 10) + delta * 5);
+      renderStage();
+    }
+
+    function deleteSelectedLayer() {
+      if (!selectedLayerId) return;
+      pushHistory();
+      state.layers = state.layers.filter(l => l.id !== selectedLayerId);
+      selectedLayerId = null;
+      renderStage();
+      showToast('Elemen dihapus');
+    }
+
+    function addNewTextLayer() {
+      pushHistory();
+      const id = 'custom-' + Date.now();
+      state.layers.push({ id, type: 'text', label: 'Teks Kustom', text: 'Teks Baru', x: 40, y: 180, size: 18, rotate: 0, opacity: 1, color: '#00D4FF', z: 50, bold: true });
+      selectedLayerId = id;
+      renderStage();
+      showToast('Teks baru ditambahkan');
+    }
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify(state.layers));
+      if (historyStack.length > 25) historyStack.shift();
+      redoStack = [];
+    }
+
+    function undo() {
+      if (!historyStack.length) return showToast('Tidak ada riwayat Undo');
+      redoStack.push(JSON.stringify(state.layers));
+      state.layers = JSON.parse(historyStack.pop());
+      renderStage();
+      showToast('Undo berhasil');
+    }
+
+    function redo() {
+      if (!redoStack.length) return showToast('Tidak ada riwayat Redo');
+      historyStack.push(JSON.stringify(state.layers));
+      state.layers = JSON.parse(redoStack.pop());
+      renderStage();
+      showToast('Redo berhasil');
+    }
+
+    // ==================== EXPORT / DOWNLOAD ====================
+    function renderToCanvas(scale = 2, cb) {
+      const canvas = document.getElementById('exportCanvas');
+      const W = state.width * scale;
+      const H = state.height * scale;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      const drawForeground = () => {
+        const sorted = [...state.layers].sort((a, b) => a.z - b.z);
+        let pending = 0;
+
+        const finish = () => {
+          // Bottom logo bar text summary
+          const activeLogos = LOGO_DEFS.filter(l => state.logos[l.id].show);
+          if (activeLogos.length) {
+            const barH = 38 * scale;
+            const barY = H - barH - 12 * scale;
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.beginPath();
+            ctx.roundRect(12 * scale, barY, W - 24 * scale, barH, 10 * scale);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0,212,255,0.5)';
+            ctx.lineWidth = 1.2 * scale;
+            ctx.stroke();
+
+            ctx.font = `700 ${11 * scale}px Inter, sans-serif`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            const line = activeLogos.map(l => state.logos[l.id].text ? `${l.name}: ${state.logos[l.id].text}` : l.name).join('   •   ');
+            ctx.fillText(line, W / 2, barY + barH / 2 + 4 * scale);
+            ctx.textAlign = 'left';
+          }
+          cb(canvas);
+        };
+
+        sorted.forEach(l => {
+          if (l.type === 'image') {
+            pending++;
+            const img = new Image();
+            img.onload = () => {
+              ctx.save();
+              ctx.globalAlpha = l.opacity ?? 1;
+              const drawW = l.size * scale;
+              const drawH = drawW * (img.height / img.width);
+              ctx.translate((l.x * scale) + drawW / 2, (l.y * scale) + drawH / 2);
+              ctx.rotate((l.rotate || 0) * Math.PI / 180);
+              ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+              ctx.restore();
+              pending--;
+              if (pending === 0) finish();
+            };
+            img.onerror = () => { pending--; if (pending === 0) finish(); };
+            img.src = l.src;
+          } else {
+            ctx.save();
+            ctx.globalAlpha = l.opacity ?? 1;
+            const fs = (l.size || 16) * scale;
+            ctx.font = `${l.bold ? '800' : '600'} ${fs}px ${l.font === 'Orbitron' ? 'Orbitron' : 'Inter'}, sans-serif`;
+            const tx = l.x * scale;
+            const ty = l.y * scale + fs;
+            ctx.translate(tx, ty);
+            ctx.rotate((l.rotate || 0) * Math.PI / 180);
+            if (l.type === 'service' || l.badge) {
+              const tw = ctx.measureText(l.text).width;
+              const padX = 10 * scale, padY = 6 * scale;
+              ctx.fillStyle = l.bg || '#0284c7';
+              ctx.beginPath();
+              ctx.roundRect(0, -fs, tw + padX * 2, fs + padY * 1.4, 8 * scale);
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(0,212,255,0.6)';
+              ctx.lineWidth = 1.2 * scale;
+              ctx.stroke();
+              ctx.fillStyle = l.color || '#FFFFFF';
+              ctx.fillText(l.text, padX, 0);
+            } else {
+              ctx.fillStyle = l.color || '#FFFFFF';
+              if (l.font === 'Orbitron') {
+                ctx.shadowColor = 'rgba(0,212,255,0.75)';
+                ctx.shadowBlur = 12 * scale;
+              }
+              ctx.fillText(l.text, 0, 0);
+            }
+            ctx.restore();
+          }
+        });
+
+        if (pending === 0) finish();
+      };
+
+      // Draw BG
+      if (state.bgImage) {
+        const bg = new Image();
+        bg.onload = () => {
+          ctx.drawImage(bg, 0, 0, W, H);
+          drawForeground();
+        };
+        bg.src = state.bgImage;
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#050811');
+        grad.addColorStop(0.55, '#0a1b3d');
+        grad.addColorStop(1, '#04070e');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+        const rad = ctx.createRadialGradient(W * 0.8, H * 0.25, 10, W * 0.8, H * 0.25, W * 0.55);
+        rad.addColorStop(0, 'rgba(0,212,255,0.35)');
+        rad.addColorStop(1, 'transparent');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, W, H);
+        drawForeground();
+      }
+    }
+
+    function openPreviewModal() {
+      renderToCanvas(2, canvas => {
+        document.getElementById('previewImg').src = canvas.toDataURL('image/png');
+        document.getElementById('previewModal').classList.remove('hidden');
+      });
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.add('hidden');
+    }
+
+    function exportPoster(format = 'png', mult = 1) {
+      const scale = mult === 2 ? 4 : 2;
+      renderToCanvas(scale, canvas => {
+        const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+        const url = canvas.toDataURL(mime, 0.95);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ZannPoster-${Date.now()}${mult === 2 ? '-HD' : ''}.${format === 'jpeg' ? 'jpg' : 'png'}`;
+        a.click();
+        showToast(`Poster berhasil diunduh (${mult === 2 ? 'HD' : format.toUpperCase()})`);
+      });
+    }
+
+    // ==================== TEMPLATES ====================
+    function renderTemplates() {
+      const grid = document.getElementById('templateGrid');
+      grid.innerHTML = TEMPLATES.map((t, i) => `
+        <div class="glass-card rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-electric/60 transition">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-electric/15 text-cyan-600 dark:text-electric">${t.tag}</span>
+              <span class="text-[11px] font-semibold text-slate-400">${t.ratio}</span>
+            </div>
+            <h3 class="font-display font-black text-base">${t.name}</h3>
+            <div class="rounded-xl p-3 bg-gradient-to-br from-slate-900 to-blue-950 border border-electric/30 text-white space-y-1">
+              <div class="font-display text-sm font-black text-electric">${t.title}</div>
+              <div class="text-[11px] font-semibold text-cyan-200">${t.subtitle}</div>
+              <div class="text-[10px] text-slate-300">${t.charName}${t.skinName ? ' • ' + t.skinName : ''}</div>
+            </div>
+          </div>
+          <button onclick="applyTemplate(${i})" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold hover:opacity-95 transition">
+            Gunakan Template
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function applyTemplate(idx) {
+      const t = TEMPLATES[idx];
+      state.title = t.title;
+      state.featured = t.featured;
+      state.subtitle = t.subtitle;
+      state.promo = t.promo;
+      state.desc = t.desc;
+      state.charName = t.charName;
+      state.skinName = t.skinName;
+      state.category = t.category;
+      state.objects = t.objects;
+      state.services = t.services.map((s, i) => ({ id: 'ts' + i, text: s.text, color: s.color }));
+      setPosterRatio(t.ratio);
+      populateFormFromState();
+      buildDefaultLayers(false);
+      renderStage();
+      switchTab('editor');
+      showToast(`Template "${t.name}" dimuat — bebas diedit!`);
+    }
+
+    // ==================== GALLERY / LOCAL STORAGE ====================
+    function getDrafts() {
+      try { return JSON.parse(localStorage.getItem('zannposter_drafts') || '[]'); }
+      catch { return []; }
+    }
+
+    function saveDraftPrompt() {
+      const drafts = getDrafts();
+      const draft = {
+        id: 'd-' + Date.now(),
+        name: state.title || 'Draft ZannPoster',
+        updated: new Date().toLocaleString('id-ID'),
+        data: JSON.parse(JSON.stringify(state))
+      };
+      drafts.unshift(draft);
+      localStorage.setItem('zannposter_drafts', JSON.stringify(drafts.slice(0, 20)));
+      renderGallery();
+      showToast('Draft tersimpan di Galeri Lokal!');
+    }
+
+    function renderGallery() {
+      const grid = document.getElementById('galleryGrid');
+      const drafts = getDrafts();
+      if (!drafts.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">Belum ada draft tersimpan. Klik <strong>Simpan Draft</strong> saat mendesain poster.</div>`;
+        return;
+      }
+      grid.innerHTML = drafts.map(d => `
+        <div class="glass-card rounded-2xl p-4 space-y-3 border border-slate-300/40 dark:border-slate-700">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-display font-bold text-sm">${escapeHtml(d.name)}</h4>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">${d.updated} • Rasio ${d.data.ratio}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="loadDraft('${d.id}')" class="py-1.5 rounded-xl bg-gradient-to-r from-electric to-neonblue text-white text-xs font-bold">Buka</button>
+            <button onclick="duplicateDraft('${d.id}')" class="py-1.5 rounded-xl glass-card border border-slate-400/30 text-xs font-bold">Duplikat</button>
+            <button onclick="deleteDraft('${d.id}')" class="py-1.5 rounded-xl border border-rose-500/40 text-rose-500 text-xs font-bold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function loadDraft(id) {
+      const found = getDrafts().find(d => d.id === id);
+      if (!found) return;
+      state = JSON.parse(JSON.stringify(found.data));
+      populateFormFromState();
+      renderStage();
+      switchTab('editor');
+      showToast('Draft dimuat ke editor');
+    }
+
+    function duplicateDraft(id) {
+      const drafts = getDrafts();
+      const found = drafts.find(d => d.id === id);
+      if (!found) return;
+      drafts.unshift({ ...found, id: 'd-' + Date.now(), name: found.name + ' (Copy)', updated: new Date().toLocaleString('id-ID') });
+      localStorage.setItem('zannposter_drafts', JSON.stringify(drafts));
+      renderGallery();
+      showToast('Draft diduplikasi');
+    }
+
+    function deleteDraft(id) {
+      const drafts = getDrafts().filter(d => d.id !== id);
+      localStorage.setItem('zannposter_drafts', JSON.stringify(drafts));
+      renderGallery();
+      showToast('Draft dihapus');
+    }
+
+    // ==================== TUTORIAL ====================
+    function renderTutorial() {
+      document.getElementById('tutorialGrid').innerHTML = TUTORIAL_STEPS.map(s => `
+        <div class="glass-card rounded-2xl p-4 flex gap-3.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-electric to-neonblue text-white font-display font-black text-sm flex items-center justify-center shrink-0">${s.n}</div>
+          <div>
+            <h4 class="font-bold text-sm mb-1">${s.t}</h4>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">${s.d}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
